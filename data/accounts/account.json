@@ -1,6 +1,6 @@
 {
   "name": "jeremi",
-  "tokens": 95300,
+  "tokens": 104850,
   "pfp": "pfp_fbcd6b824aa3.png",
   "items": [
     "skin_elf",
@@ -26,7 +26,8 @@
     "pistol_crimson",
     "skin_frost",
     "skin_candy",
-    "pistol_mint"
+    "pistol_mint",
+    "ar_arctic"
   ],
   "equipped_player_skin": null,
   "equipped_weapon_skins": {}

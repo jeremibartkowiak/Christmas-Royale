@@ -68,6 +68,7 @@ class GameObject:
         # Placeholder (greybox) - później podmiana na .png
         self.image = pygame.Surface((width, height))
         self.image.fill(color)
+        pygame.draw.rect(self.image, (0, 0, 0), self.image.get_rect(), width=3)
         self._rect = self.image.get_rect(center=(round(x), round(y)))
         self._rect_pos = (self.pos.x, self.pos.y)
 
@@ -128,7 +129,8 @@ class Obstacle(GameObject):
             tex = load_image(os.path.join("assets", "textures", "crate.png"),
                              max_size=(width, height), keep_aspect=False)
             if tex is not None:
-                self.image = tex
+                self.image = tex.copy()
+                pygame.draw.rect(self.image, (0, 0, 0), self.image.get_rect(), width=3)
         else:
             tile = load_image(os.path.join("assets", "textures", "concrete.png"),
                               max_size=(self.CONCRETE_TILE, self.CONCRETE_TILE), keep_aspect=True)
@@ -138,4 +140,5 @@ class Obstacle(GameObject):
                 for tx in range(0, width, tw):
                     for ty in range(0, height, th):
                         surf.blit(tile, (tx, ty))
+                pygame.draw.rect(surf, (0, 0, 0), surf.get_rect(), width=3)
                 self.image = surf

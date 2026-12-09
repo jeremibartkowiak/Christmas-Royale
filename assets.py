@@ -5,7 +5,7 @@ import os
 
 import pygame
 
-_IMAGE_CACHE: dict[tuple[str, tuple[int, int] | None, bool], pygame.Surface | None] = {}
+_IMAGE_CACHE: dict[tuple[str, tuple[int, int] | None, bool, int], pygame.Surface | None] = {}
 
 # Ikony broni do KillFeedu i HUD-u (nazwa broni -> ścieżka do .png)
 WEAPON_ICONS: dict[str, str] = {
@@ -17,9 +17,9 @@ WEAPON_ICONS: dict[str, str] = {
 
 
 def load_image(path: str, max_size: tuple[int, int] | None = None,
-               keep_aspect: bool = True) -> pygame.Surface | None:
+               keep_aspect: bool = True, outline: int = 0) -> pygame.Surface | None:
     """Wczytuje plik .png z kanałem alfa. Jeśli plik nie istnieje, zwraca None (fallback na greybox)."""
-    key = (path, max_size, keep_aspect)
+    key = (path, max_size, keep_aspect, outline)
     if key in _IMAGE_CACHE:
         return _IMAGE_CACHE[key]
     if not path or not os.path.isfile(path):
@@ -39,6 +39,8 @@ def load_image(path: str, max_size: tuple[int, int] | None = None,
         else:
             target = (mw, mh)
         img = pygame.transform.smoothscale(img, target)
+    if outline > 0:
+        img = add_outline(img, thickness=outline)
     _IMAGE_CACHE[key] = img
     return img
 
@@ -46,3 +48,48 @@ def load_image(path: str, max_size: tuple[int, int] | None = None,
 def get_weapon_icon(weapon_name: str, max_size: tuple[int, int]) -> pygame.Surface | None:
     path = WEAPON_ICONS.get(weapon_name)
     return load_image(path, max_size=max_size, keep_aspect=True) if path else None
+
+
+def add_outline(surface: pygame.Surface, thickness: int = 3,
+                color: tuple[int, int, int] = (0, 0, 0)) -> pygame.Surface:
+    """Dodaje obrys o grubości `thickness` px wokół nieprzezroczystych pikseli (w pamięci, bez zmiany .png)."""
+    if thickness <= 0:
+        return surface
+    w, h = surface.get_size()
+    out = pygame.Surface((w + 2 * thickness, h + 2 * thickness), pygame.SRCALPHA)
+    mask_surf = pygame.mask.from_surface(surface).to_surface(
+        setcolor=(*color, 255), unsetcolor=(0, 0, 0, 0)
+    )
+    t2 = thickness * thickness
+    for dx in range(-thickness, thickness + 1):
+        for dy in range(-thickness, thickness + 1):
+            if dx * dx + dy * dy <= t2:
+                out.blit(mask_surf, (thickness + dx, thickness + dy))
+    out.blit(surface, (thickness, thickness))
+    return out
+
+
+_TEXT_CACHE: dict[tuple[int, str, tuple[int, int, int], int], pygame.Surface] = {}
+
+
+def render_outlined_text(font: pygame.font.Font, text: str, color: tuple[int, int, int],
+                         outline: int = 3,
+                         outline_color: tuple[int, int, int] = (0, 0, 0)) -> pygame.Surface:
+    """Renderuje tekst z czarnym obrysem o grubości `outline` px (z cache'em)."""
+    key = (id(font), text, color, outline)
+    if key in _TEXT_CACHE:
+        return _TEXT_CACHE[key]
+    if len(_TEXT_CACHE) > 256:
+        _TEXT_CACHE.clear()
+    fg = font.render(text, True, color)
+    bg = font.render(text, True, outline_color)
+    w, h = fg.get_size()
+    out = pygame.Surface((w + 2 * outline, h + 2 * outline), pygame.SRCALPHA)
+    o2 = outline * outline
+    for dx in range(-outline, outline + 1):
+        for dy in range(-outline, outline + 1):
+            if dx * dx + dy * dy <= o2:
+                out.blit(bg, (outline + dx, outline + dy))
+    out.blit(fg, (outline, outline))
+    _TEXT_CACHE[key] = out
+    return out

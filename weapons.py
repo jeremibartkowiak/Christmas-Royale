@@ -55,7 +55,10 @@ class Tracer:
         self.age += dt
 
     def draw(self, surface: pygame.Surface, camera_offset: pygame.Vector2) -> None:
-        pygame.draw.line(surface, self.color, self.start - camera_offset, self.end - camera_offset, self.WIDTH)
+        p0 = self.start - camera_offset
+        p1 = self.end - camera_offset
+        pygame.draw.line(surface, (0, 0, 0), p0, p1, self.WIDTH + 6)
+        pygame.draw.line(surface, self.color, p0, p1, self.WIDTH)
 
 
 class Gun:
@@ -107,8 +110,8 @@ class Gun:
         self.pos = pygame.Vector2(owner_pos)
         self.direction = pygame.Vector2(1, 0)
         self.angle = 0.0  # stopnie, 0 = w prawo
-        # Tekstura .png (rysowana "w prawo") albo fallback na kolorowy prostokąt (greybox)
-        tex = load_image(image_path, max_size=(self.length, 64), keep_aspect=True) if image_path else None
+        # Tekstura .png (rysowana "w prawo") z obrysem 3 px albo fallback na greybox z ramką 3 px
+        tex = load_image(image_path, max_size=(self.length, 64), keep_aspect=True, outline=3) if image_path else None
         if tex is not None:
             self.base_image = tex
             self.length = tex.get_width()
@@ -116,6 +119,7 @@ class Gun:
         else:
             self.base_image = pygame.Surface((self.length, self.THICKNESS), pygame.SRCALPHA)
             self.base_image.fill(color)
+            pygame.draw.rect(self.base_image, (0, 0, 0), self.base_image.get_rect(), width=3)
             self.has_texture = False
         self.icon_image = load_image(icon_path, max_size=(52, 52), keep_aspect=True) if icon_path else None
         self._clean_base_image = self.base_image.copy()

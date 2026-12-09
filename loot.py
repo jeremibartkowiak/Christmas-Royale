@@ -79,9 +79,9 @@ class Chest[T](GameObject):
         self._opener: object | None = None
         self.prompt = ProximityPrompt("E", "Open Chest")
         self.sprite_closed = load_image(os.path.join("assets", "objects", "chest_closed.png"),
-                                        max_size=(self.SIZE, 1000), keep_aspect=True)
+                                        max_size=(self.SIZE, 1000), keep_aspect=True, outline=3)
         self.sprite_opened = load_image(os.path.join("assets", "objects", "chest_opened.png"),
-                                        max_size=(self.SIZE, 1000), keep_aspect=True)
+                                        max_size=(self.SIZE, 1000), keep_aspect=True, outline=3)
 
     def in_range(self, player_pos: pygame.Vector2) -> bool:
         return self.pos.distance_to(player_pos) <= self.interact_range

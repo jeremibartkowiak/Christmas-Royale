@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from assets import get_weapon_icon
+from assets import get_weapon_icon, render_outlined_text
 from settings import (VIRTUAL_W, VIRTUAL_H, HUD_FONT_SIZE, HUD_MARGIN, HUD_COLOR, HUD_EMPTY_COLOR,
                       HP_BAR_SIZE, HP_BAR_SLANT, HP_FONT_SIZE, HP_BAR_COLOR, HP_BAR_BACK_COLOR,
                       CROSSHAIR_COLOR)
@@ -75,7 +75,7 @@ class NameTag:
     def __init__(self, text: str):
         if NameTag._font is None:
             NameTag._font = pygame.font.Font(None, self.FONT_SIZE)
-        self.image = NameTag._font.render(text, True, self.COLOR)
+        self.image = render_outlined_text(NameTag._font, text, self.COLOR, outline=3)
 
     def draw(self, surface: pygame.Surface, target_rect: pygame.Rect, camera_offset: pygame.Vector2) -> None:
         rect = self.image.get_rect(
@@ -102,7 +102,7 @@ class Hud:
         else:
             text = f"Ammo   {gun.ammo} / {gun.magazine_size}"
             color = HUD_COLOR if gun.ammo > 0 else HUD_EMPTY_COLOR
-        image = self.font.render(text, True, color)
+        image = render_outlined_text(self.font, text, color, outline=3)
         surface.blit(image, image.get_rect(bottomright=(VIRTUAL_W - HUD_MARGIN, VIRTUAL_H - HUD_MARGIN)))
         self._draw_hp_bar(surface, player)
         self.inventory_bar.draw(surface, player.inventory)
@@ -121,7 +121,9 @@ class Hud:
         pygame.draw.polygon(surface, HP_BAR_BACK_COLOR, parallelogram(w))
         if health.hp > 0:
             pygame.draw.polygon(surface, HP_BAR_COLOR, parallelogram(w * health.fraction))
-        text = self.hp_font.render(f"{math.ceil(health.hp)} | {math.ceil(health.max_hp)}", True, HUD_COLOR)
+        pygame.draw.polygon(surface, (0, 0, 0), parallelogram(w), width=3)
+        text = render_outlined_text(self.hp_font, f"{math.ceil(health.hp)} | {math.ceil(health.max_hp)}",
+                                    HUD_COLOR, outline=2)
         surface.blit(text, text.get_rect(midleft=(x + slant + 12, y + h // 2)))
 
 
@@ -334,12 +336,19 @@ class Crosshair:
     def draw(self, surface: pygame.Surface, pos: pygame.Vector2) -> None:
         cx, cy = round(pos.x), round(pos.y)
         gap = round(self.BASE_GAP + self.display_spread * self.PX_PER_DEG)
+        arms = (
+            ((cx, cy - gap), (cx, cy - gap - self.LINE_LEN)),
+            ((cx, cy + gap), (cx, cy + gap + self.LINE_LEN)),
+            ((cx - gap, cy), (cx - gap - self.LINE_LEN, cy)),
+            ((cx + gap, cy), (cx + gap + self.LINE_LEN, cy)),
+        )
+        # Czarny obrys 3 px pod celownikiem (kreski + kropka)
+        pygame.draw.circle(surface, (0, 0, 0), (cx, cy), self.DOT_RADIUS + 3)
+        for p0, p1 in arms:
+            pygame.draw.line(surface, (0, 0, 0), p0, p1, self.LINE_THICKNESS + 6)
         pygame.draw.circle(surface, self.color, (cx, cy), self.DOT_RADIUS)
-        # 4 kreski: góra, dół, lewo, prawo
-        pygame.draw.line(surface, self.color, (cx, cy - gap), (cx, cy - gap - self.LINE_LEN), self.LINE_THICKNESS)
-        pygame.draw.line(surface, self.color, (cx, cy + gap), (cx, cy + gap + self.LINE_LEN), self.LINE_THICKNESS)
-        pygame.draw.line(surface, self.color, (cx - gap, cy), (cx - gap - self.LINE_LEN, cy), self.LINE_THICKNESS)
-        pygame.draw.line(surface, self.color, (cx + gap, cy), (cx + gap + self.LINE_LEN, cy), self.LINE_THICKNESS)
+        for p0, p1 in arms:
+            pygame.draw.line(surface, self.color, p0, p1, self.LINE_THICKNESS)
 
 
 class ProximityPrompt:
@@ -466,7 +475,7 @@ class BattleRoyaleHud:
             label, col = f"STORM CLOSING  {secs // 60}:{secs % 60:02d}", (220, 120, 255)
         else:
             label, col = f"STORM IN  {secs // 60}:{secs % 60:02d}", (255, 255, 255)
-        timer = self.timer_font.render(label, True, col)
+        timer = render_outlined_text(self.timer_font, label, col, outline=3)
         timer_rect = timer.get_rect(midtop=(VIRTUAL_W // 2, 18))
         surface.blit(timer, timer_rect)
 
