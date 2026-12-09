@@ -390,7 +390,9 @@ def roll_weapon(owner_pos: pygame.Vector2) -> Gun:
 
 
 class Inventory:
-    """Plecak gracza: lista broni i jedna aktywna. Każda broń trzyma własny stan (amunicję itd.)."""
+    """Plecak gracza: maks. 5 przedmiotów (nie licząc noża). Każda broń trzyma własny stan."""
+
+    MAX_ITEMS = 5
 
     def __init__(self, guns: list[Gun]):
         self.guns = guns
@@ -402,8 +404,22 @@ class Inventory:
             return None
         return self.guns[self.index]
 
-    def add(self, gun: Gun) -> None:
-        # Bronie niewyrzucalne (np. nóż) zawsze zostają na końcu paska ekwipunku
+    @property
+    def droppable_guns(self) -> list[Gun]:
+        return [g for g in self.guns if g.droppable]
+
+    @property
+    def melee_gun(self) -> Gun | None:
+        return next((g for g in self.guns if not g.droppable), None)
+
+    @property
+    def is_full(self) -> bool:
+        return len(self.droppable_guns) >= self.MAX_ITEMS
+
+    def add(self, gun: Gun) -> bool:
+        """Dodaje broń (przed nożem). Zwraca False, jeśli osiągnięto limit 5 przedmiotów."""
+        if gun.droppable and self.is_full:
+            return False
         insert_at = len(self.guns)
         if gun.droppable:
             while insert_at > 0 and not self.guns[insert_at - 1].droppable:
@@ -413,6 +429,7 @@ class Inventory:
             self.index = 0
         elif self.index >= insert_at:
             self.index += 1
+        return True
 
     def drop_active(self) -> Gun | None:
         """Usuwa aktywną broń z plecaka i ją zwraca (lub None, jeśli plecak jest pusty)."""
@@ -433,3 +450,12 @@ class Inventory:
                 self.active.cancel_reload()  # zmiana broni przerywa przeładowanie
                 self.active.reset_spray()
             self.index = index
+
+    def select_slot(self, slot: int) -> None:
+        """Wybiera slot paska HUD: 0..4 = przedmioty (klawisze 1-5), 5 = nóż (klawisz 6)."""
+        if 0 <= slot < self.MAX_ITEMS:
+            items = self.droppable_guns
+            if slot < len(items):
+                self.select(self.guns.index(items[slot]))
+        elif slot == self.MAX_ITEMS and self.melee_gun is not None:
+            self.select(self.guns.index(self.melee_gun))

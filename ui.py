@@ -151,17 +151,25 @@ class InventoryBar:
         self.key_font.set_bold(True)
 
     def draw(self, surface: pygame.Surface, inventory: Inventory) -> None:
-        count = len(inventory.guns)
-        if count == 0:
-            return
-        total_w = count * self.SLOT_SIZE + (count - 1) * self.SLOT_GAP
+        item_slots = inventory.MAX_ITEMS
+        melee = inventory.melee_gun
+        total_slots = item_slots + (1 if melee is not None else 0)
+        total_w = total_slots * self.SLOT_SIZE + (total_slots - 1) * self.SLOT_GAP
         x0 = (VIRTUAL_W - total_w) // 2
         total_h = self.SLOT_SIZE + self.KEY_GAP + self.KEY_SIZE[1]
         y = VIRTUAL_H - self.BOTTOM_MARGIN - total_h
-        for i, gun in enumerate(inventory.guns):
+        items = inventory.droppable_guns
+        active = inventory.active
+        for i in range(item_slots):
             x = x0 + i * (self.SLOT_SIZE + self.SLOT_GAP)
-            self._draw_slot(surface, x, y, gun.name, i == inventory.index, gun.icon_image)
+            gun = items[i] if i < len(items) else None
+            self._draw_slot(surface, x, y, gun.name if gun else "", gun is not None and gun is active,
+                            gun.icon_image if gun else None)
             self._draw_key(surface, x + self.SLOT_SIZE // 2, y + self.SLOT_SIZE + self.KEY_GAP, str(i + 1))
+        if melee is not None:
+            x = x0 + item_slots * (self.SLOT_SIZE + self.SLOT_GAP)
+            self._draw_slot(surface, x, y, melee.name, melee is active, melee.icon_image)
+            self._draw_key(surface, x + self.SLOT_SIZE // 2, y + self.SLOT_SIZE + self.KEY_GAP, str(item_slots + 1))
 
     def _draw_slot(self, surface: pygame.Surface, x: int, y: int, name: str, active: bool,
                    icon: pygame.Surface | None = None) -> None:
@@ -172,7 +180,7 @@ class InventoryBar:
         pygame.draw.rect(box, border, box.get_rect(), width=3 if active else 2, border_radius=8)
         if icon is not None:
             box.blit(icon, icon.get_rect(center=(size // 2, size // 2)))
-        else:
+        elif name:
             text = self.name_font.render(name, True, self.NAME_COLOR)
             max_w = size - 8
             if text.get_width() > max_w:  # długa nazwa: zmniejsz, żeby zmieściła się w slocie

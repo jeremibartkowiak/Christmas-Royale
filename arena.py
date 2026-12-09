@@ -80,7 +80,7 @@ class ArenaScene(Scene):
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_g:
             self._drop_active_weapon()
         elif event.type == pygame.KEYDOWN and pygame.K_1 <= event.key <= pygame.K_9:
-            self.player.inventory.select(event.key - pygame.K_1)
+            self.player.inventory.select_slot(event.key - pygame.K_1)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.fire_pressed = True  # kliknięcie w tej klatce (dla broni półautomatycznych)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
@@ -199,8 +199,9 @@ class ArenaScene(Scene):
             pickup.update(dt)
             if self.player_alive and pickup.can_pickup and self.player.rect.colliderect(pickup.rect):
                 if isinstance(pickup.item, Gun):
+                    if not self.player.inventory.add(pickup.item):
+                        continue  # pełny ekwipunek (5 przedmiotów) - zostaw na ziemi
                     self._apply_weapon_skin(pickup.item)
-                    self.player.inventory.add(pickup.item)
                 self.pickups.remove(pickup)
 
     # --- rysowanie ---
