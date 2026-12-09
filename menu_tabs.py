@@ -1,6 +1,7 @@
 """Widoki zakładek menu głównego: INVENTORY (z ruletką CS:GO), SHOP (Tokens) i SETTINGS (nazwa + PFP)."""
 from __future__ import annotations
 
+import math
 import os
 import random
 import tkinter
@@ -9,23 +10,36 @@ import tkinter.filedialog
 import pygame
 
 from account import Account, PFP_DIR
+from assets import get_weapon_icon, load_image
 from items import ITEMS, SHOP_ITEMS, ItemDef, roll_case_item
 from settings import VIRTUAL_W, VIRTUAL_H
 from widgets import Button
 
 
 def _draw_item_preview(surface: pygame.Surface, rect: pygame.Rect, item: ItemDef) -> None:
-    """Placeholder grafiki przedmiotu (skrzynka / skin gracza / skin broni) - do podmiany na .png."""
+    """Rysuje grafikę .png (np. skrzynki) albo placeholder skina w Pythonie."""
+    if item.image_path:
+        img = load_image(item.image_path, max_size=(min(130, rect.width - 16), min(100, rect.height - 8)),
+                         keep_aspect=True)
+        if img is not None:
+            surface.blit(img, img.get_rect(center=rect.center))
+            return
     if item.kind == "player_skin":
         box = pygame.Rect(0, 0, 74, 74)
         box.center = rect.center
         pygame.draw.rect(surface, item.color, box, border_radius=8)
         pygame.draw.rect(surface, (255, 255, 255), box, width=2, border_radius=8)
     elif item.kind == "weapon_skin":
-        bar = pygame.Rect(0, 0, 110, 26)
-        bar.center = rect.center
-        pygame.draw.rect(surface, item.color, bar, border_radius=4)
-        pygame.draw.rect(surface, (255, 255, 255), bar, width=2, border_radius=4)
+        icon = get_weapon_icon(item.weapon_name, (min(130, rect.width - 20), 80))
+        if icon is not None:
+            tinted = icon.copy()
+            tinted.fill((*item.color, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            surface.blit(tinted, tinted.get_rect(center=rect.center))
+        else:
+            bar = pygame.Rect(0, 0, 110, 26)
+            bar.center = rect.center
+            pygame.draw.rect(surface, item.color, bar, border_radius=4)
+            pygame.draw.rect(surface, (255, 255, 255), bar, width=2, border_radius=4)
     else:  # case
         crate = pygame.Rect(0, 0, 84, 66)
         crate.center = rect.center
@@ -35,14 +49,16 @@ def _draw_item_preview(surface: pygame.Surface, rect: pygame.Rect, item: ItemDef
 
 
 class CaseRoulette:
-    """Animowana ruletka otwierania skrzynki w stylu CS:GO."""
+    """Animowana ruletka otwierania skrzynki w stylu CS:GO (najpierw otwarcie skrzynki, potem losowanie)."""
 
     STRIP_LEN = 46
     WIN_INDEX = 37
     TILE_W = 160
     TILE_H = 160
     TILE_GAP = 14
-    DURATION = 3.8  # sekundy kręcenia
+    OPEN_POP_AT = 0.65  # moment przeskoku z zamkniętej na otwartą skrzynkę (s)
+    OPEN_DURATION = 1.0  # czas fazy otwierania przed startem paska (s)
+    DURATION = 3.8  # sekundy kręcenia paska
 
     def __init__(self, case_def: ItemDef, winner: ItemDef):
         self.case_def = case_def
@@ -63,12 +79,16 @@ class CaseRoulette:
         btn_font = pygame.font.Font(None, 44)
         self.collect_button = Button(pygame.Rect(0, 0, 260, 68), "Collect", btn_font,
                                      (60, 185, 75), (85, 215, 100), border_radius=10)
-        self.collect_button.rect.center = (VIRTUAL_W // 2, VIRTUAL_H // 2 + 210)
+        self.collect_button.rect.center = (VIRTUAL_W // 2, 845)
+        self.closed_image = load_image(case_def.image_path, max_size=(220, 175), keep_aspect=True) if case_def.image_path else None
+        open_path = case_def.open_image_path or case_def.image_path
+        self.open_image = load_image(open_path, max_size=(220, 175), keep_aspect=True) if open_path else None
 
     def update(self, dt: float) -> None:
+        total = self.OPEN_DURATION + self.DURATION
         if not self.done:
-            self.time = min(self.DURATION, self.time + dt)
-            if self.time >= self.DURATION:
+            self.time = min(total, self.time + dt)
+            if self.time >= total:
                 self.done = True
 
     def handle_event(self, event: pygame.event.Event, mouse: pygame.Vector2) -> str | None:
@@ -79,49 +99,83 @@ class CaseRoulette:
             return "close"
         return None
 
+    def _draw_case_anim(self, surface: pygame.Surface, center: tuple[int, int]) -> None:
+        if self.time < self.OPEN_POP_AT:
+            img = self.closed_image or self.open_image
+            if img is None:
+                return
+            p = self.time / self.OPEN_POP_AT
+            angle = math.sin(self.time * 34.0) * 8.0 * p
+            scale = 1.0 + 0.12 * p
+        else:
+            img = self.open_image or self.closed_image
+            if img is None:
+                return
+            after = min(1.0, (self.time - self.OPEN_POP_AT) / max(0.01, self.OPEN_DURATION - self.OPEN_POP_AT))
+            # Błysk przy otwarciu
+            if after < 0.8:
+                glow_r = round(70 + after * 90)
+                glow = pygame.Surface((glow_r * 2, glow_r * 2), pygame.SRCALPHA)
+                pygame.draw.circle(glow, (255, 220, 110, round(150 * (1.0 - after / 0.8))), (glow_r, glow_r), glow_r)
+                surface.blit(glow, glow.get_rect(center=center))
+            angle = 0.0
+            scale = 1.0 + 0.22 * math.sin((1.0 - after) * math.pi * 0.5)
+
+        if scale != 1.0:
+            w, h = img.get_size()
+            img = pygame.transform.smoothscale(img, (max(1, round(w * scale)), max(1, round(h * scale))))
+        if abs(angle) > 0.1:
+            img = pygame.transform.rotate(img, angle)
+        surface.blit(img, img.get_rect(center=center))
+
     def draw(self, surface: pygame.Surface, mouse: pygame.Vector2) -> None:
         shade = pygame.Surface((VIRTUAL_W, VIRTUAL_H), pygame.SRCALPHA)
         shade.fill((0, 0, 0, 200))
         surface.blit(shade, (0, 0))
 
         title = self.title_font.render(f"OPENING {self.case_def.name.upper()}", True, (255, 255, 255))
-        surface.blit(title, title.get_rect(center=(VIRTUAL_W // 2, VIRTUAL_H // 2 - 200)))
+        surface.blit(title, title.get_rect(center=(VIRTUAL_W // 2, 200)))
 
-        # Okno paska ruletki
+        # Okno paska ruletki (pojawia się po otwarciu skrzynki)
         win_rect = pygame.Rect(0, 0, 1040, 220)
-        win_rect.center = (VIRTUAL_W // 2, VIRTUAL_H // 2 - 20)
-        pygame.draw.rect(surface, (18, 22, 34), win_rect, border_radius=14)
-        pygame.draw.rect(surface, (70, 80, 110), win_rect, width=3, border_radius=14)
+        win_rect.center = (VIRTUAL_W // 2, 365)
+        if self.time >= self.OPEN_POP_AT:
+            pygame.draw.rect(surface, (18, 22, 34), win_rect, border_radius=14)
+            pygame.draw.rect(surface, (70, 80, 110), win_rect, width=3, border_radius=14)
 
-        p = self.time / self.DURATION
-        eased = 1.0 - (1.0 - p) ** 4  # płynne wyhamowanie
-        scroll_x = self.target_offset * eased
-        step = self.TILE_W + self.TILE_GAP
+            spin_t = max(0.0, self.time - self.OPEN_DURATION)
+            p = min(1.0, spin_t / self.DURATION)
+            eased = 1.0 - (1.0 - p) ** 4  # płynne wyhamowanie
+            scroll_x = self.target_offset * eased
+            step = self.TILE_W + self.TILE_GAP
 
-        old_clip = surface.get_clip()
-        surface.set_clip(win_rect.inflate(-12, -12))
-        for i, item in enumerate(self.strip):
-            tx = round(win_rect.centerx - scroll_x + i * step)
-            if tx + self.TILE_W < win_rect.left or tx > win_rect.right:
-                continue
-            tile = pygame.Rect(tx, win_rect.centery - self.TILE_H // 2, self.TILE_W, self.TILE_H)
-            pygame.draw.rect(surface, (32, 38, 56), tile, border_radius=10)
-            pygame.draw.rect(surface, item.rarity_color, tile, width=4, border_radius=10)
-            _draw_item_preview(surface, pygame.Rect(tile.x, tile.y + 8, tile.width, 108), item)
-            lbl = self.name_font.render(item.name, True, (240, 240, 245))
-            if lbl.get_width() > tile.width - 12:
-                lbl = pygame.transform.smoothscale(lbl, (tile.width - 12, round(lbl.get_height() * (tile.width - 12) / lbl.get_width())))
-            surface.blit(lbl, lbl.get_rect(midbottom=(tile.centerx, tile.bottom - 10)))
-        surface.set_clip(old_clip)
+            old_clip = surface.get_clip()
+            surface.set_clip(win_rect.inflate(-12, -12))
+            for i, item in enumerate(self.strip):
+                tx = round(win_rect.centerx - scroll_x + i * step)
+                if tx + self.TILE_W < win_rect.left or tx > win_rect.right:
+                    continue
+                tile = pygame.Rect(tx, win_rect.centery - self.TILE_H // 2, self.TILE_W, self.TILE_H)
+                pygame.draw.rect(surface, (32, 38, 56), tile, border_radius=10)
+                pygame.draw.rect(surface, item.rarity_color, tile, width=4, border_radius=10)
+                _draw_item_preview(surface, pygame.Rect(tile.x, tile.y + 8, tile.width, 108), item)
+                lbl = self.name_font.render(item.name, True, (240, 240, 245))
+                if lbl.get_width() > tile.width - 12:
+                    lbl = pygame.transform.smoothscale(lbl, (tile.width - 12, round(lbl.get_height() * (tile.width - 12) / lbl.get_width())))
+                surface.blit(lbl, lbl.get_rect(midbottom=(tile.centerx, tile.bottom - 10)))
+            surface.set_clip(old_clip)
 
-        # Złoty znacznik pośrodku
-        pygame.draw.line(surface, (255, 210, 80), (win_rect.centerx, win_rect.top - 8),
-                         (win_rect.centerx, win_rect.bottom + 8), 4)
+            # Złoty znacznik pośrodku
+            pygame.draw.line(surface, (255, 210, 80), (win_rect.centerx, win_rect.top - 8),
+                             (win_rect.centerx, win_rect.bottom + 8), 4)
+
+        # Skrzynka pod paskiem losowania
+        self._draw_case_anim(surface, (VIRTUAL_W // 2, 650))
 
         if self.done:
             won = self.win_font.render(f"{self.winner.name}  ({self.winner.rarity_label})",
                                        True, self.winner.rarity_color)
-            surface.blit(won, won.get_rect(center=(VIRTUAL_W // 2, win_rect.bottom + 46)))
+            surface.blit(won, won.get_rect(center=(VIRTUAL_W // 2, 520)))
             self.collect_button.draw(surface, mouse)
 
 
@@ -135,6 +189,7 @@ class InventoryView:
     def __init__(self, app, top: int):
         self.app = app
         self.top = top
+        self.scroll_y = 0
         self.roulette: CaseRoulette | None = None
         self.title_font = pygame.font.Font(None, 46)
         self.title_font.set_bold(True)
@@ -153,7 +208,7 @@ class InventoryView:
                 continue
             row, col = divmod(i, per_row)
             x = self.MARGIN_X + col * (w + self.GAP)
-            y = self.top + 95 + row * (h + self.GAP)
+            y = self.top + 95 + row * (h + self.GAP) - self.scroll_y
             out.append((i, item, pygame.Rect(x, y, w, h)))
         return out
 
@@ -165,6 +220,9 @@ class InventoryView:
         if self.roulette is not None:
             if self.roulette.handle_event(event, mouse) == "close":
                 self.roulette = None
+            return
+        if event.type == pygame.MOUSEWHEEL:
+            self.scroll_y = max(0, self.scroll_y - event.y * 48)
             return
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return
@@ -222,6 +280,7 @@ class ShopView:
     def __init__(self, app, top: int):
         self.app = app
         self.top = top
+        self.scroll_y = 0
         self.message = ""
         self.message_timer = 0.0
         self.title_font = pygame.font.Font(None, 46)
@@ -238,7 +297,7 @@ class ShopView:
         for i, item in enumerate(SHOP_ITEMS):
             row, col = divmod(i, per_row)
             x = self.MARGIN_X + col * (w + self.GAP)
-            y = self.top + 95 + row * (h + self.GAP)
+            y = self.top + 95 + row * (h + self.GAP) - self.scroll_y
             out.append((item, pygame.Rect(x, y, w, h)))
         return out
 
@@ -249,6 +308,9 @@ class ShopView:
                 self.message = ""
 
     def handle_event(self, event: pygame.event.Event, mouse: pygame.Vector2) -> None:
+        if event.type == pygame.MOUSEWHEEL:
+            self.scroll_y = max(0, self.scroll_y - event.y * 48)
+            return
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return
         for item, rect in self._card_rects():

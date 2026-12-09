@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import pygame
 
+from assets import load_image
 from camera import Camera
+from effects import SnowEffect
 from entities import Player
 from loot import Chest, Pickup
+from maps import GROUND_TEXTURES
 from objects import GameObject
 from scene import Scene
 from settings import VIRTUAL_W, VIRTUAL_H, GRID_STEP, GRID_COLOR, BACKGROUND_COLOR
@@ -30,8 +33,18 @@ class ArenaScene(Scene):
         self.crosshair = Crosshair()
         self.esc_menu = EscMenu()
         self.esc_menu_open = False
+        self.show_grid = True
+        self.ground_texture: pygame.Surface | None = None
+        self.snow_effect: SnowEffect | None = None
         self.fire_pressed = False
         self.alt_fire_pressed = False
+
+    def setup_ground(self, map_id: str, tile_size: tuple[int, int] = (256, 256)) -> None:
+        """Konfiguruje teksturę ziemi i opcjonalny efekt padającego śniegu na podstawie `map_id`."""
+        _, path, has_snow = GROUND_TEXTURES.get(map_id, GROUND_TEXTURES["classic"])
+        self.ground_texture = load_image(path, max_size=tile_size, keep_aspect=True) if path else None
+        self.show_grid = self.ground_texture is None
+        self.snow_effect = SnowEffect() if has_snow else None
 
     def _apply_weapon_skin(self, gun: Gun) -> None:
         acc = getattr(self.app, "account", None)
@@ -169,7 +182,10 @@ class ArenaScene(Scene):
         self.kill_feed.update(dt)
         spread = self.player.gun.current_spread(self.player.move_state) if self.player.gun is not None else 0.0
         self.crosshair.update(dt, spread)
+        prev_cam = pygame.Vector2(self.camera.pos)
         self.camera.update(dt, self.player.pos)
+        if self.snow_effect is not None:
+            self.snow_effect.update(dt, self.camera.pos - prev_cam)
 
     def _update_loot(self, dt: float) -> None:
         holding_e = self.player_alive and pygame.key.get_pressed()[pygame.K_e]
@@ -196,6 +212,21 @@ class ArenaScene(Scene):
         for y in range(-(oy % GRID_STEP), VIRTUAL_H, GRID_STEP):
             pygame.draw.line(surface, GRID_COLOR, (0, y), (VIRTUAL_W, y))
 
+    def draw_tiled_floor(self, surface: pygame.Surface, offset: pygame.Vector2,
+                         texture: pygame.Surface, bounds: pygame.Rect | None = None) -> None:
+        """Kafelkuje teksturę podłoża w widocznym obszarze kamery (opcjonalnie w granicach `bounds`)."""
+        tw, th = texture.get_size()
+        ox, oy = round(offset.x), round(offset.y)
+        old_clip = None
+        if bounds is not None:
+            old_clip = surface.get_clip()
+            surface.set_clip(bounds.move(-ox, -oy))
+        for x in range(-(ox % tw), VIRTUAL_W, tw):
+            for y in range(-(oy % th), VIRTUAL_H, th):
+                surface.blit(texture, (x, y))
+        if old_clip is not None:
+            surface.set_clip(old_clip)
+
     def draw_floor(self, surface: pygame.Surface, offset: pygame.Vector2) -> None:
         """Hak dla podklas: rysowanie podłoża pod siatką."""
 
@@ -206,7 +237,8 @@ class ArenaScene(Scene):
         surface.fill(BACKGROUND_COLOR)
         offset = self.camera.offset
         self.draw_floor(surface, offset)
-        self._draw_grid(surface, offset)
+        if self.show_grid:
+            self._draw_grid(surface, offset)
         for pickup in self.pickups:
             pickup.draw(surface, offset)
         for obj in self.objects:
@@ -218,6 +250,8 @@ class ArenaScene(Scene):
                     obj.draw_prompt(surface, offset, self.player.pos)
         for tracer in self.tracers:
             tracer.draw(surface, offset)
+        if self.snow_effect is not None:
+            self.snow_effect.draw(surface)
         self.hud.draw(surface, self.player)
         self.kill_feed.draw(surface)
         mouse = self.app.mouse_virtual_pos()

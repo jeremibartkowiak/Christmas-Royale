@@ -33,6 +33,7 @@ class BattleRoyaleScene(ArenaScene):
     def __init__(self, app, options: dict[str, float] | None = None):
         super().__init__(app)
         self.options = options or {}
+        self.setup_ground(str(self.options.get("map", "classic")))
         self.bot_difficulty = int(self.options.get("difficulty", 3))
         self.arena: ArenaMap
         self.arena, chest_spots = make_br_arena()
@@ -293,8 +294,11 @@ class BattleRoyaleScene(ArenaScene):
 
     # --- rysowanie (tylko widoczne chunki mapy) ---
     def draw_floor(self, surface: pygame.Surface, offset: pygame.Vector2) -> None:
-        floor = self.arena.bounds.move(-round(offset.x), -round(offset.y))
-        pygame.draw.rect(surface, self.FLOOR_COLOR, floor)
+        if self.ground_texture is not None:
+            self.draw_tiled_floor(surface, offset, self.ground_texture, bounds=self.arena.bounds)
+        else:
+            floor = self.arena.bounds.move(-round(offset.x), -round(offset.y))
+            pygame.draw.rect(surface, self.FLOOR_COLOR, floor)
 
     def _visible_static_objects(self, view: pygame.Rect) -> list[GameObject]:
         c0x = int(view.left // self.RENDER_CHUNK)
@@ -316,7 +320,8 @@ class BattleRoyaleScene(ArenaScene):
         surface.fill((25, 30, 40))
         offset = self.camera.offset
         self.draw_floor(surface, offset)
-        self._draw_grid(surface, offset)
+        if self.show_grid:
+            self._draw_grid(surface, offset)
 
         view = pygame.Rect(offset.x - 150, offset.y - 150, VIRTUAL_W + 300, VIRTUAL_H + 300)
         for pickup in self.pickups:
@@ -341,6 +346,8 @@ class BattleRoyaleScene(ArenaScene):
 
         # Fioletowy Storm nad światem gry, pod HUD-em
         self.zone.draw(surface, offset)
+        if self.snow_effect is not None:
+            self.snow_effect.draw(surface)
         self.hud.draw(surface, self.player)
         self.br_hud.draw(surface, self.player.pos, self.zone, self.alive_count, self.eliminations)
         self.kill_feed.draw(surface)

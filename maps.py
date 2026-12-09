@@ -1,12 +1,26 @@
 """Mapy aren: obstacle'e, punkty spawnu i granice. Docelowo mogą być wczytywane z pliku."""
 from __future__ import annotations
 
+import os
 import random
 from dataclasses import dataclass
 
 import pygame
 
 from objects import Obstacle
+
+# Mapy podłoża: id -> (nazwa w menu, ścieżka do tekstury lub "", czy pada śnieg)
+GROUND_TEXTURES: dict[str, tuple[str, str, bool]] = {
+    "classic": ("Classic", "", False),
+    "snowy_grass": ("Snowy Grass", os.path.join("assets", "textures", "snowy_grass.png"), True),
+    "minecraft_snow": ("Minecraft Snow", os.path.join("assets", "textures", "minecraft_snow.png"), True),
+    "grass": ("Grass", os.path.join("assets", "textures", "grass.png"), False),
+    "dirt": ("Dirt", os.path.join("assets", "textures", "dirt.png"), False),
+}
+
+MAP_CHOICES: tuple[tuple[str, str], ...] = tuple(
+    (map_id, label) for map_id, (label, _, _) in GROUND_TEXTURES.items()
+)
 
 
 @dataclass
@@ -16,6 +30,7 @@ class ArenaMap:
     obstacles: list[tuple]  # (x, y, szerokość, wysokość[, kolor]) - środek obiektu
     spawn_points: list[tuple[int, int]]
     wall_thickness: int = 60
+    ground_texture: str | None = None
 
     def build_obstacles(self) -> list[Obstacle]:
         """Zamknięta arena: cztery ściany dookoła + przeszkody w środku."""

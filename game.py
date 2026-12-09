@@ -16,8 +16,10 @@ class GameScene(ArenaScene):
 
     RESPAWN_POS = (0, 0)
 
-    def __init__(self, app):
+    def __init__(self, app, options: dict | None = None):
         super().__init__(app)
+        opts = options or {}
+        self.setup_ground(str(opts.get("map", "classic")))
         self.player = self._make_player(*self.RESPAWN_POS)
         self.eliminated_screen = EliminatedScreen()
         # Obiekty świata (poza graczem). Kolizje: flaga `collidable` w konstruktorze obiektu.
@@ -52,6 +54,10 @@ class GameScene(ArenaScene):
             result = bot.update(dt, self._targets())
             if result:
                 self._handle_shot(result, bot.gun, bot)
+
+    def draw_floor(self, surface: pygame.Surface, offset: pygame.Vector2) -> None:
+        if self.ground_texture is not None:
+            self.draw_tiled_floor(surface, offset, self.ground_texture)
 
     def draw_overlay(self, surface: pygame.Surface, mouse: pygame.Vector2) -> None:
         if not self.player_alive:

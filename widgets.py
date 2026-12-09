@@ -117,3 +117,57 @@ class Slider:
         knob_pos = (track.left + fill_w, track.centery)
         hover = pygame.Vector2(knob_pos).distance_to(mouse_pos) <= self.KNOB_RADIUS + 4 or self.dragging
         pygame.draw.circle(surface, self.KNOB_HOVER_COLOR if hover else self.KNOB_COLOR, knob_pos, self.KNOB_RADIUS)
+
+
+class Selector:
+    """Przełącznik opcji z listy (< wartość >) do wyboru np. mapy."""
+
+    BOX_COLOR = (36, 43, 62)
+    BTN_COLOR = (55, 64, 90)
+    BTN_HOVER_COLOR = (80, 92, 125)
+    LABEL_COLOR = (210, 215, 230)
+    VALUE_COLOR = (255, 210, 80)
+
+    def __init__(self, rect: pygame.Rect, label: str, choices: tuple[tuple[str, str], ...],
+                 selected_key: str, font: pygame.font.Font):
+        self.rect = rect
+        self.label = label
+        self.choices = choices
+        self.font = font
+        keys = [k for k, _ in choices]
+        self.index = keys.index(selected_key) if selected_key in keys else 0
+
+    @property
+    def value(self) -> str:
+        return self.choices[self.index][0]
+
+    def _row_rects(self) -> tuple[pygame.Rect, pygame.Rect, pygame.Rect]:
+        row = pygame.Rect(self.rect.left, self.rect.bottom - 38, self.rect.width, 38)
+        left_btn = pygame.Rect(row.left, row.top, 42, row.height)
+        right_btn = pygame.Rect(row.right - 42, row.top, 42, row.height)
+        return row, left_btn, right_btn
+
+    def handle_event(self, event: pygame.event.Event, mouse_pos: pygame.Vector2) -> bool:
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
+            return False
+        _, left_btn, right_btn = self._row_rects()
+        if left_btn.collidepoint(mouse_pos):
+            self.index = (self.index - 1) % len(self.choices)
+            return True
+        if right_btn.collidepoint(mouse_pos):
+            self.index = (self.index + 1) % len(self.choices)
+            return True
+        return False
+
+    def draw(self, surface: pygame.Surface, mouse_pos: pygame.Vector2) -> None:
+        lbl = self.font.render(self.label, True, self.LABEL_COLOR)
+        surface.blit(lbl, (self.rect.left, self.rect.top))
+        row, left_btn, right_btn = self._row_rects()
+        pygame.draw.rect(surface, self.BOX_COLOR, row, border_radius=8)
+        for btn, arrow in ((left_btn, "<"), (right_btn, ">")):
+            col = self.BTN_HOVER_COLOR if btn.collidepoint(mouse_pos) else self.BTN_COLOR
+            pygame.draw.rect(surface, col, btn, border_radius=8)
+            a_surf = self.font.render(arrow, True, (255, 255, 255))
+            surface.blit(a_surf, a_surf.get_rect(center=btn.center))
+        val_surf = self.font.render(self.choices[self.index][1], True, self.VALUE_COLOR)
+        surface.blit(val_surf, val_surf.get_rect(center=row.center))

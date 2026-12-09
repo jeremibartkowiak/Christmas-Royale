@@ -31,6 +31,7 @@ class DeathmatchScene(ArenaScene):
     def __init__(self, app, options: dict[str, float] | None = None):
         super().__init__(app)
         opts = options or {}
+        self.setup_ground(str(opts.get("map", "classic")))
         self.bot_difficulty = int(opts.get("difficulty", 3))
         self.arena: ArenaMap = make_dm_arena()
         self.objects = self.arena.build_obstacles()
@@ -135,8 +136,11 @@ class DeathmatchScene(ArenaScene):
 
     # --- rysowanie ---
     def draw_floor(self, surface: pygame.Surface, offset: pygame.Vector2) -> None:
-        floor = self.arena.bounds.move(-round(offset.x), -round(offset.y))
-        pygame.draw.rect(surface, self.FLOOR_COLOR, floor)
+        if self.ground_texture is not None:
+            self.draw_tiled_floor(surface, offset, self.ground_texture, bounds=self.arena.bounds)
+        else:
+            floor = self.arena.bounds.move(-round(offset.x), -round(offset.y))
+            pygame.draw.rect(surface, self.FLOOR_COLOR, floor)
 
     def draw_overlay(self, surface: pygame.Surface, mouse: pygame.Vector2) -> None:
         self.match_hud.draw(surface, self.time_left, self.participants)

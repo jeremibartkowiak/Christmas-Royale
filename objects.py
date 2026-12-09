@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import math
+import os
 
 import pygame
+
+from assets import load_image
 
 
 class Health:
@@ -112,9 +115,27 @@ class GameObject:
 
 
 class Obstacle(GameObject):
-    """Przeszkoda statyczna: ściana, skała itp. (domyślnie z kolizją)."""
+    """Przeszkoda statyczna: ściana (concrete.png) lub skrzynia/kamień (crate.png)."""
+
+    CRATE_COLOR = (120, 90, 60)
+    CONCRETE_TILE = 120
 
     def __init__(self, x: float, y: float, width: int, height: int,
                  color: tuple[int, int, int] = (110, 110, 120), collidable: bool = True,
                  max_hp: float | None = None):
         super().__init__(x, y, width, height, color, collidable, max_hp)
+        if color == self.CRATE_COLOR:
+            tex = load_image(os.path.join("assets", "textures", "crate.png"),
+                             max_size=(width, height), keep_aspect=False)
+            if tex is not None:
+                self.image = tex
+        else:
+            tile = load_image(os.path.join("assets", "textures", "concrete.png"),
+                              max_size=(self.CONCRETE_TILE, self.CONCRETE_TILE), keep_aspect=True)
+            if tile is not None:
+                tw, th = tile.get_size()
+                surf = pygame.Surface((width, height))
+                for tx in range(0, width, tw):
+                    for ty in range(0, height, th):
+                        surf.blit(tile, (tx, ty))
+                self.image = surf

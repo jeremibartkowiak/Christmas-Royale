@@ -4,7 +4,7 @@ import pygame
 
 from modes import CATEGORIES, GameMode, ModeOption, modes_in
 from settings import VIRTUAL_W, VIRTUAL_H
-from widgets import Button, Slider, draw_placeholder_image
+from widgets import Button, Selector, Slider, draw_placeholder_image
 
 
 class PlayCard:
@@ -34,8 +34,8 @@ class PlayCard:
         self.top = top
         self.category = CATEGORIES[0][0]
         self.selected: dict[str, GameMode | None] = {cid: None for cid, _ in CATEGORIES}
-        self.option_values: dict[str, dict[str, float]] = {}
-        self.sliders: list[tuple[ModeOption, Slider]] = []
+        self.option_values: dict[str, dict] = {}
+        self.controls: list[tuple[ModeOption, Slider | Selector]] = []
         self.tab_font = pygame.font.Font(None, 44)
         self.tab_font.set_bold(True)
         self.name_font = pygame.font.Font(None, 48)
@@ -65,8 +65,8 @@ class PlayCard:
         self._rebuild_sliders()
 
     def _rebuild_sliders(self) -> None:
-        """Buduje suwaki dla aktualnie wybranego trybu (puste, jeśli tryb nie ma opcji)."""
-        self.sliders = []
+        """Buduje suwaki i selektory dla aktualnie wybranego trybu (puste, jeśli tryb nie ma opcji)."""
+        self.controls = []
         mode = self.selected[self.category]
         if mode is None or not mode.options:
             return
@@ -76,9 +76,14 @@ class PlayCard:
         w = panel.width - 56
         y = panel.top + 80
         for opt in mode.options:
-            slider = Slider(pygame.Rect(x, y, w, 62), opt.label, opt.min_value, opt.max_value,
-                            opt.step, values[opt.key], self.option_font, opt.format_value)
-            self.sliders.append((opt, slider))
+            if opt.choices:
+                ctrl: Slider | Selector = Selector(
+                    pygame.Rect(x, y, w, 68), opt.label, opt.choices, str(values[opt.key]), self.option_font
+                )
+            else:
+                ctrl = Slider(pygame.Rect(x, y, w, 62), opt.label, opt.min_value, opt.max_value,
+                              opt.step, float(values[opt.key]), self.option_font, opt.format_value)
+            self.controls.append((opt, ctrl))
             y += 92
 
     def _options_panel_rect(self, option_count: int) -> pygame.Rect:
@@ -105,11 +110,11 @@ class PlayCard:
             return "close"
         pos = self.app.mouse_virtual_pos()
         mode = self.selected[self.category]
-        if mode is not None and self.sliders:
+        if mode is not None and self.controls:
             values = self.option_values[mode.id]
-            for opt, slider in self.sliders:
-                if slider.handle_event(event, pos):
-                    values[opt.key] = slider.value
+            for opt, ctrl in self.controls:
+                if ctrl.handle_event(event, pos):
+                    values[opt.key] = ctrl.value
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return None
         if self.back_button.hit(pos):
@@ -150,8 +155,8 @@ class PlayCard:
         pygame.draw.rect(surface, self.PANEL_BORDER, panel, width=2, border_radius=12)
         title = self.panel_title_font.render(f"{mode.name.upper()} SETTINGS", True, (255, 255, 255))
         surface.blit(title, (panel.left + 28, panel.top + 24))
-        for _, slider in self.sliders:
-            slider.draw(surface, mouse)
+        for _, ctrl in self.controls:
+            ctrl.draw(surface, mouse)
 
     def _draw_tabs(self, surface: pygame.Surface, mouse: pygame.Vector2) -> None:
         for (category, label), rect in zip(CATEGORIES, self.tab_rects):

@@ -118,6 +118,7 @@ class Gun:
             self.base_image.fill(color)
             self.has_texture = False
         self.icon_image = load_image(icon_path, max_size=(52, 52), keep_aspect=True) if icon_path else None
+        self._clean_base_image = self.base_image.copy()
         self.image = self.base_image
         self.cooldown = 0.0
 
@@ -134,8 +135,11 @@ class Gun:
 
     def set_color(self, color: tuple[int, int, int]) -> None:
         if self.has_texture:
-            return
-        self.base_image.fill(color)
+            tinted = self._clean_base_image.copy()
+            tinted.fill((*color, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            self.base_image = tinted
+        else:
+            self.base_image.fill(color)
         self.image = pygame.transform.rotate(self.base_image, self.angle)
 
     def current_spread(self, move_state: str = "idle") -> float:

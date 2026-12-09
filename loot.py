@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import math
+import os
 
 import pygame
 
+from assets import load_image
 from objects import GameObject
 from ui import NameTag, ProximityPrompt
 
@@ -76,6 +78,10 @@ class Chest[T](GameObject):
         self.opened = False
         self._opener: object | None = None
         self.prompt = ProximityPrompt("E", "Open Chest")
+        self.sprite_closed = load_image(os.path.join("assets", "objects", "chest_closed.png"),
+                                        max_size=(self.SIZE, 1000), keep_aspect=True)
+        self.sprite_opened = load_image(os.path.join("assets", "objects", "chest_opened.png"),
+                                        max_size=(self.SIZE, 1000), keep_aspect=True)
 
     def in_range(self, player_pos: pygame.Vector2) -> bool:
         return self.pos.distance_to(player_pos) <= self.interact_range
@@ -103,6 +109,14 @@ class Chest[T](GameObject):
             self.loot = None
             return loot
         return None
+
+    def draw(self, surface: pygame.Surface, camera_offset: pygame.Vector2) -> None:
+        sprite = self.sprite_opened if self.opened else self.sprite_closed
+        if sprite is not None:
+            draw_rect = sprite.get_rect(midbottom=self.rect.midbottom)
+            surface.blit(sprite, draw_rect.move(-round(camera_offset.x), -round(camera_offset.y)))
+        else:
+            super().draw(surface, camera_offset)
 
     def draw_prompt(self, surface: pygame.Surface, camera_offset: pygame.Vector2,
                     player_pos: pygame.Vector2) -> None:
