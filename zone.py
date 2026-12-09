@@ -115,6 +115,10 @@ class StormZone:
                 self._prepare_next_target()
 
     def draw(self, surface: pygame.Surface, camera_offset: pygame.Vector2) -> None:
+        if surface.get_size() != self._overlay.get_size():
+            self._overlay = pygame.Surface(surface.get_size())
+            self._overlay.set_colorkey((0, 0, 0))
+            self._overlay.set_alpha(self.STORM_ALPHA)
         screen_center = (round(self.center.x - camera_offset.x), round(self.center.y - camera_offset.y))
         screen_radius = max(0, round(self.radius))
         self._overlay.fill(self.STORM_COLOR)

@@ -13,7 +13,7 @@ from account import Account, PFP_DIR
 from assets import get_weapon_icon, load_image
 from items import ITEMS, SHOP_ITEMS, ItemDef, roll_case_item
 from settings import VIRTUAL_W, VIRTUAL_H
-from widgets import Button
+from widgets import Button, Slider
 
 
 def _draw_item_preview(surface: pygame.Surface, rect: pygame.Rect, item: ItemDef) -> None:
@@ -374,6 +374,11 @@ class SettingsView:
                                     "Upload PNG...", self.label_font, (70, 130, 210), (95, 155, 235))
         self.clear_button = Button(pygame.Rect(self.MARGIN_X + 430, top + 310, 160, 56),
                                    "Clear PFP", self.label_font)
+        self.zoom_slider = Slider(
+            pygame.Rect(self.MARGIN_X + 680, top + 140, 440, 62),
+            "Camera Zoom", 0.75, 1.60, 0.05, app.account.camera_zoom,
+            self.label_font, lambda v: f"{round(v * 100)}%",
+        )
         self._thumb_cache: dict[str, pygame.Surface] = {}
 
     def _pfp_thumbs(self) -> list[tuple[str, pygame.Rect]]:
@@ -405,6 +410,8 @@ class SettingsView:
         pass
 
     def handle_event(self, event: pygame.event.Event, mouse: pygame.Vector2) -> None:
+        if self.zoom_slider.handle_event(event, mouse):
+            self.app.account.set_camera_zoom(self.zoom_slider.value)
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.editing_name = self.input_rect.collidepoint(mouse)
             if self.save_button.hit(mouse):
@@ -459,6 +466,7 @@ class SettingsView:
 
         self.upload_button.draw(surface, mouse)
         self.clear_button.draw(surface, mouse)
+        self.zoom_slider.draw(surface, mouse)
 
         list_lbl = self.small_font.render(f"Uploaded in {PFP_DIR}:", True, (165, 170, 190))
         surface.blit(list_lbl, (self.MARGIN_X, self.top + 430))

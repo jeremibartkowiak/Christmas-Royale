@@ -27,6 +27,7 @@ class Account:
     items: list[str] = field(default_factory=lambda: ["case_christmas"])
     equipped_player_skin: str | None = None
     equipped_weapon_skins: dict[str, str] = field(default_factory=dict)
+    camera_zoom: float = 1.0
     path: str = DEFAULT_ACCOUNT_PATH
 
     def __post_init__(self) -> None:
@@ -60,6 +61,7 @@ class Account:
             items=valid_items,
             equipped_player_skin=eq_player,
             equipped_weapon_skins=eq_weapons,
+            camera_zoom=max(0.75, min(1.6, float(data.get("camera_zoom", 1.0)))),
             path=path,
         )
 
@@ -72,6 +74,7 @@ class Account:
             "items": self.items,
             "equipped_player_skin": self.equipped_player_skin,
             "equipped_weapon_skins": self.equipped_weapon_skins,
+            "camera_zoom": round(self.camera_zoom, 2),
         }
         with open(self.path, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
@@ -140,6 +143,10 @@ class Account:
         if cleaned:
             self.name = cleaned
             self.save()
+
+    def set_camera_zoom(self, zoom: float) -> None:
+        self.camera_zoom = round(max(0.75, min(1.6, zoom)), 2)
+        self.save()
 
     @staticmethod
     def list_pfps() -> list[str]:

@@ -1,6 +1,6 @@
 {
   "name": "jeremi",
-  "tokens": 104850,
+  "tokens": 114850,
   "pfp": "pfp_fbcd6b824aa3.png",
   "items": [
     "skin_elf",
@@ -30,5 +30,6 @@
     "ar_arctic"
   ],
   "equipped_player_skin": null,
-  "equipped_weapon_skins": {}
+  "equipped_weapon_skins": {},
+  "camera_zoom": 1.6
 }

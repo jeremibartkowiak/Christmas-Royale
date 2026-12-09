@@ -36,6 +36,11 @@ class ArenaScene(Scene):
         self.show_grid = True
         self.ground_texture: pygame.Surface | None = None
         self.snow_effect: SnowEffect | None = None
+        self.zoom = getattr(getattr(app, "account", None), "camera_zoom", 1.0)
+        self._world_surf = (
+            None if abs(self.zoom - 1.0) < 0.01
+            else pygame.Surface((round(VIRTUAL_W / self.zoom), round(VIRTUAL_H / self.zoom)))
+        )
         self.fire_pressed = False
         self.alt_fire_pressed = False
 
@@ -90,8 +95,9 @@ class ArenaScene(Scene):
         """Zdarzenia, gdy gracz nie żyje (np. przyciski ekranu eliminacji)."""
 
     def mouse_world_pos(self) -> pygame.Vector2:
-        """Pozycja kursora w świecie: okno -> wirtualny ekran 1920x1080 -> świat (z kamerą)."""
-        return self.app.mouse_virtual_pos() + self.camera.offset
+        """Pozycja kursora w świecie: okno -> wirtualny ekran 1920x1080 -> świat (z zoomem i kamerą)."""
+        self.camera.zoom = self.zoom
+        return self.app.mouse_virtual_pos() / self.zoom + self.camera.offset
 
     # --- walka ---
     def _targets(self) -> list[GameObject]:
@@ -207,23 +213,25 @@ class ArenaScene(Scene):
     # --- rysowanie ---
     def _draw_grid(self, surface: pygame.Surface, offset: pygame.Vector2) -> None:
         """Tymczasowa siatka (greybox), żeby było widać ruch kamery po nieograniczonym świecie."""
+        sw, sh = surface.get_size()
         ox, oy = round(offset.x), round(offset.y)
-        for x in range(-(ox % GRID_STEP), VIRTUAL_W, GRID_STEP):
-            pygame.draw.line(surface, GRID_COLOR, (x, 0), (x, VIRTUAL_H))
-        for y in range(-(oy % GRID_STEP), VIRTUAL_H, GRID_STEP):
-            pygame.draw.line(surface, GRID_COLOR, (0, y), (VIRTUAL_W, y))
+        for x in range(-(ox % GRID_STEP), sw, GRID_STEP):
+            pygame.draw.line(surface, GRID_COLOR, (x, 0), (x, sh))
+        for y in range(-(oy % GRID_STEP), sh, GRID_STEP):
+            pygame.draw.line(surface, GRID_COLOR, (0, y), (sw, y))
 
     def draw_tiled_floor(self, surface: pygame.Surface, offset: pygame.Vector2,
                          texture: pygame.Surface, bounds: pygame.Rect | None = None) -> None:
         """Kafelkuje teksturę podłoża w widocznym obszarze kamery (opcjonalnie w granicach `bounds`)."""
+        sw, sh = surface.get_size()
         tw, th = texture.get_size()
         ox, oy = round(offset.x), round(offset.y)
         old_clip = None
         if bounds is not None:
             old_clip = surface.get_clip()
             surface.set_clip(bounds.move(-ox, -oy))
-        for x in range(-(ox % tw), VIRTUAL_W, tw):
-            for y in range(-(oy % th), VIRTUAL_H, th):
+        for x in range(-(ox % tw), sw, tw):
+            for y in range(-(oy % th), sh, th):
                 surface.blit(texture, (x, y))
         if old_clip is not None:
             surface.set_clip(old_clip)
@@ -234,23 +242,30 @@ class ArenaScene(Scene):
     def draw_overlay(self, surface: pygame.Surface, mouse: pygame.Vector2) -> None:
         """Hak dla podklas: elementy UI rysowane na wierzchu HUD-u (np. ekran eliminacji, czas meczu)."""
 
+    def _present_world(self, world_surf: pygame.Surface, target: pygame.Surface) -> None:
+        if world_surf is not target:
+            pygame.transform.smoothscale(world_surf, (VIRTUAL_W, VIRTUAL_H), target)
+
     def draw(self, surface: pygame.Surface) -> None:
-        surface.fill(BACKGROUND_COLOR)
+        self.camera.zoom = self.zoom
+        world_surf = self._world_surf if self._world_surf is not None else surface
+        world_surf.fill(BACKGROUND_COLOR)
         offset = self.camera.offset
-        self.draw_floor(surface, offset)
+        self.draw_floor(world_surf, offset)
         if self.show_grid:
-            self._draw_grid(surface, offset)
+            self._draw_grid(world_surf, offset)
         for pickup in self.pickups:
-            pickup.draw(surface, offset)
+            pickup.draw(world_surf, offset)
         for obj in self.objects:
-            obj.draw(surface, offset)
+            obj.draw(world_surf, offset)
         if self.player_alive:
-            self.player.draw(surface, offset)
+            self.player.draw(world_surf, offset)
             for obj in self.objects:
                 if isinstance(obj, Chest):
-                    obj.draw_prompt(surface, offset, self.player.pos)
+                    obj.draw_prompt(world_surf, offset, self.player.pos)
         for tracer in self.tracers:
-            tracer.draw(surface, offset)
+            tracer.draw(world_surf, offset)
+        self._present_world(world_surf, surface)
         if self.snow_effect is not None:
             self.snow_effect.draw(surface)
         self.hud.draw(surface, self.player)

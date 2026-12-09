@@ -317,35 +317,39 @@ class BattleRoyaleScene(ArenaScene):
         return visible
 
     def draw(self, surface: pygame.Surface) -> None:
-        surface.fill((25, 30, 40))
+        self.camera.zoom = self.zoom
+        world_surf = self._world_surf if self._world_surf is not None else surface
+        world_surf.fill((25, 30, 40))
         offset = self.camera.offset
-        self.draw_floor(surface, offset)
+        self.draw_floor(world_surf, offset)
         if self.show_grid:
-            self._draw_grid(surface, offset)
+            self._draw_grid(world_surf, offset)
 
-        view = pygame.Rect(offset.x - 150, offset.y - 150, VIRTUAL_W + 300, VIRTUAL_H + 300)
+        vw, vh = world_surf.get_size()
+        view = pygame.Rect(offset.x - 150, offset.y - 150, vw + 300, vh + 300)
         for pickup in self.pickups:
             if view.colliderect(pickup.rect):
-                pickup.draw(surface, offset)
+                pickup.draw(world_surf, offset)
 
         visible_static = self._visible_static_objects(view)
         for obj in visible_static:
             if view.colliderect(obj.rect):
-                obj.draw(surface, offset)
+                obj.draw(world_surf, offset)
         for bot in self.bots:
             if view.colliderect(bot.rect):
-                bot.draw(surface, offset)
+                bot.draw(world_surf, offset)
 
         if self.player_alive:
-            self.player.draw(surface, offset)
+            self.player.draw(world_surf, offset)
             for obj in visible_static:
                 if isinstance(obj, Chest) and not obj.opened:
-                    obj.draw_prompt(surface, offset, self.player.pos)
+                    obj.draw_prompt(world_surf, offset, self.player.pos)
         for tracer in self.tracers:
-            tracer.draw(surface, offset)
+            tracer.draw(world_surf, offset)
 
         # Fioletowy Storm nad światem gry, pod HUD-em
-        self.zone.draw(surface, offset)
+        self.zone.draw(world_surf, offset)
+        self._present_world(world_surf, surface)
         if self.snow_effect is not None:
             self.snow_effect.draw(surface)
         self.hud.draw(surface, self.player)
